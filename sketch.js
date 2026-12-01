@@ -57,9 +57,10 @@ function draw() {
     return;
   }
 
-  // CENA 3: GAME OVER (VERSUS / MORTE SÚBITA)
+  // CENA 3: GAME OVER
   if (estadoJogo === "GAMEOVER") {
-    telaGameOver.mostrar(jogadorMorto, fundo);
+    let ptsFinais = (modoAtual === "HISTORIA" && modoHistoria) ? modoHistoria.getPontos() : 0;
+    telaGameOver.mostrar(jogadorMorto, fundo, ptsFinais);
     return;
   }
 
@@ -67,7 +68,8 @@ function draw() {
   if (modoAtual === "HISTORIA") {
     modoHistoria.atualizarEMostrar(fundo);
     if (modoHistoria.isDerrota()) {
-      estadoJogo = "MENU";
+      jogadorMorto = "HISTORIA";
+      estadoJogo = "GAMEOVER";
     }
     return;
   }
@@ -130,11 +132,11 @@ function draw() {
     }
     if (balaAtualDestruida) continue;
 
-    // Colisão dos tiros com as naves
-    if (bala.dono === n1 && Colisor.verificar(bala, n2)) {
+    // Colisão dos tiros com as naves (ignora se o alvo estiver com o Dash ativo)
+    if (bala.dono === n1 && !n2.getDash().isAtivo() && Colisor.verificar(bala, n2)) {
       n2.receberDano(bala.getDano());
       municao.splice(i, 1);
-    } else if (bala.dono === n2 && Colisor.verificar(bala, n1)) {
+    } else if (bala.dono === n2 && !n1.getDash().isAtivo() && Colisor.verificar(bala, n1)) {
       n1.receberDano(bala.getDano());
       municao.splice(i, 1);
     }

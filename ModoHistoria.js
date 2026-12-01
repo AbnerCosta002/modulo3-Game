@@ -18,6 +18,11 @@ class ModoHistoria {
     #pontosMorteN1 = null;
     #pontosMorteN2 = null;
   
+    // Controle do rasante da Nave-Mãe na Fase 2
+    #rasanteBoss = null;
+    #pontosGatilhoRasante = null;
+    #rasanteExecutado = false;
+  
     // Controle da Nave-Mãe (Boss da Fase 3)
     #boss = null;
     #bossDerrotado = false;
@@ -119,7 +124,7 @@ class ModoHistoria {
         }
       }
   
-      // 3B. Atualiza a Nave-Mãe (Boss)
+      // 3B. Atualiza a Nave-Mãe (Boss da Fase 3)
       if (this.#boss !== null) {
         this.#boss.atualizar();
         this.#boss.show();
@@ -148,6 +153,30 @@ class ModoHistoria {
               break;
             }
           }
+        }
+      }
+  
+      // 3C. Evento da Nave-Mãe passando rápido na Fase 2 em pontos aleatórios
+      if (this.#fase === 2 && !this.#rasanteExecutado && this.#rasanteBoss === null) {
+        if (this.#pontosGatilhoRasante === null) {
+          this.#pontosGatilhoRasante = floor(random(1150, 1750));
+        }
+  
+        if (this.#pontos >= this.#pontosGatilhoRasante) {
+          this.#rasanteBoss = new AtaqueRasanteBoss();
+          this.#rasanteExecutado = true;
+        }
+      }
+  
+      if (this.#rasanteBoss !== null) {
+        this.#rasanteBoss.atualizar(this.#n1, this.#n2, this.#inimigos, (pts) => {
+          this.#pontos += pts;
+          this.#fase = 1 + floor(this.#pontos / 1000);
+        });
+        this.#rasanteBoss.show();
+  
+        if (this.#rasanteBoss.terminou()) {
+          this.#rasanteBoss = null;
         }
       }
   
@@ -330,5 +359,9 @@ class ModoHistoria {
   
     isDerrota() {
       return this.#n1.getEnergia() <= 0 && this.#n2.getEnergia() <= 0;
+    }
+  
+    getPontos() {
+      return this.#pontos;
     }
   }
