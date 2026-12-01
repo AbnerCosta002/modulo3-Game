@@ -3,76 +3,194 @@ class Nave extends Entidade {
     #mira;
     #energia;
     #energiaMax;
+    #sprite;
+    #dash = new Dash();
+    #tempoDano = 0;
+    #fimPowerUpTiro = 0;
+    #upgradeBoss = false;
+  
+    // Controles de aceleração por direção contínua
+    #ultimaDirX = 0;
+    #ultimaDirY = 0;
+    #inicioDirecao = 0;
   
     // Controles de rajada e sobrecarga
     #tirosNaRajada = 0;
-    #limiteRajada = 3;          // Máximo de tiros antes de sobrecarregar
+    #limiteRajada = 4;          // Máximo de tiros antes de sobrecarregar
     #ultimoTiro = 0;
-    #intervaloEntreTiros = 100; // Tempo entre cada uma das 3 balas (em ms)
-    #tempoSobrecarga = 1000;    // Tempo de espera após o 3º tiro (1 segundo)
+    #intervaloEntreTiros = 100; // Tempo entre cada uma das balas (em ms)
+    #tempoSobrecarga = 900;      // Tempo de espera após a rajada (0.9s)
     #sobrecarregada = false;
   
-    constructor(x, y, l, a, vel, mira, energia) {
+    constructor(x, y, l, a, vel, mira, energia, sprite = null) {
       super(x, y, l, a);
       this.#velocidade = vel;
       this.#mira = mira;
       this.#energia = energia;
       this.#energiaMax = energia;
+      this.#sprite = sprite;
+    }
+  
+    receberDano(quantidade) {
+        // Se o Dash estiver ativo, a nave fica invencível e ignora o dano
+        if (this.#dash.isAtivo()) return;
+    
+        this.#energia = max(0, this.#energia - quantidade);
+        this.#tempoDano = millis();
+    }
+  
+    show() {
+      if (this.#sprite) {
+        push();
+        translate(this.getPosX() + this.getLargura() / 2, this.getPosY() + this.getAltura() / 2);
+        if (this.#mira === 1) {
+          rotate(PI);
+        }
+        imageMode(CENTER);
+  
+        // Prioridade 1: Piscar vermelho por 200ms após receber dano
+        if (millis() - this.#tempoDano < 200) {
+          if (frameCount % 4 < 2) {
+            tint(255, 50, 50); // Vermelho intenso
+          } else {
+            tint(255, 180, 180); // Flash claro para contraste
+          }
+        } 
+        // Prioridade 2: Efeito azul ciano durante o Dash
+        else if (this.#dash.isAtivo()) {
+          if (frameCount % 4 < 2) {
+            tint(100, 230, 255, 180);
+          } else {
+            tint(255, 100);
+          }
+        }
+  
+        let escala = 2.3;
+        image(
+          this.#sprite,
+          0,
+          0,
+          this.getLargura() * escala,
+          this.getAltura() * escala
+        );
+        pop();
+      } else {
+        super.show();
+      }
     }
   
     mover(sentido) {
-      let novoX = this.getPosX() + sentido.dx * this.#velocidade;
-      let novoY = this.getPosY() + sentido.dy * this.#velocidade;
+      // Atualiza a detecção de duplo clique e o tempo do dash
+      this.#dash.atualizar(sentido);
   
-      // Limita a posição X entre 0 e a largura da tela menos a largura da nave
+      // 1. Verifica se a nave parou ou mudou de direção
+      if (sentido.dx === 0 && sentido.dy === 0) {
+        this.#ultimaDirX = 0;
+        this.#ultimaDirY = 0;
+        this.#inicioDirecao = millis();
+      } else if (sentido.dx !== this.#ultimaDirX || sentido.dy !== this.#ultimaDirY) {
+        this.#ultimaDirX = sentido.dx;
+        this.#ultimaDirY = sentido.dy;
+        this.#inicioDirecao = millis();
+      }
+  
+      // 2. Acelera 50% se estiver segurando a mesma direção por mais de 1 segundo (1000ms)
+      let segurandoMesmaDirecao = (sentido.dx !== 0 || sentido.dy !== 0) && (millis() - this.#inicioDirecao >= 300);
+      let velAtual = segurandoMesmaDirecao ? this.#velocidade * 1.4 : this.#velocidade;
+  
+      let novoX, novoY;
+  
+      if (this.#dash.isAtivo()) {
+        // Se estiver no meio do dash, usa a velocidade e direção do impulso
+        novoX = this.getPosX() + this.#dash.getDirX() * this.#dash.getVelocidade();
+        novoY = this.getPosY() + this.#dash.getDirY() * this.#dash.getVelocidade();
+      } else {
+        // Movimento normal ou acelerado
+        novoX = this.getPosX() + sentido.dx * velAtual;
+        novoY = this.getPosY() + sentido.dy * velAtual;
+      }
+  
+      // Mantém a nave dentro dos limites da tela
       novoX = constrain(novoX, 0, width - this.getLargura());
-      // Limita a posição Y entre 0 e a altura da tela menos a altura da nave
       novoY = constrain(novoY, 0, height - this.getAltura());
   
       this.setPosX(novoX);
       this.setPosY(novoY);
     }
   
+    ativarTiroEspecial(duracao = 5000) {
+      this.#fimPowerUpTiro = millis() + duracao;
+    }
+  
+    temTiroEspecial() {
+      return millis() < this.#fimPowerUpTiro;
+    }
+  
+    getTempoRestanteTiro() {
+      return max(0, (this.#fimPowerUpTiro - millis()) / 1000);
+    }
+  
     atirar() {
       const agora = millis();
+      const modoBola = this.temTiroEspecial();
   
-      // 1. Se estiver sobrecarregada, verifica se o tempo de resfriamento já passou
-      if (this.#sobrecarregada) {
+      // No modo plasma, intervalo maior entre tiros (350ms) e sem sobrecarga
+      let intervalo = modoBola ? 350 : this.#intervaloEntreTiros;
+  
+      if (!modoBola && this.#sobrecarregada) {
         if (agora - this.#ultimoTiro >= this.#tempoSobrecarga) {
           this.#sobrecarregada = false;
-          this.#tirosNaRajada = 0; // Reseta o contador para uma nova rajada
+          this.#tirosNaRajada = 0;
         } else {
-          return null; // Ainda esfriando a arma, não atira
+          return null;
         }
       }
   
-      // 2. Controla a cadência entre as 3 balas da rajada
-      if (agora - this.#ultimoTiro >= this.#intervaloEntreTiros) {
+      if (agora - this.#ultimoTiro >= intervalo) {
         this.#ultimoTiro = agora;
-        this.#tirosNaRajada++;
   
-        // Se atingiu o 3º tiro, ativa a sobrecarga para o próximo ciclo
-        if (this.#tirosNaRajada >= this.#limiteRajada) {
-          this.#sobrecarregada = true;
+        if (!modoBola) {
+          this.#tirosNaRajada++;
+          if (this.#tirosNaRajada >= this.#limiteRajada) {
+            this.#sobrecarregada = true;
+          }
         }
   
-        let larguraBala = 6;
-        let alturaBala = 15;
-        let centroX = this.getPosX() + this.getLargura() / 2 - larguraBala / 2;
+        // Define tamanho, velocidade, dano e visual conforme o modo ativo
+
+        let velNormal  = this.#upgradeBoss ? 17 : 12;
+        let danoNormal = this.#upgradeBoss ? 20 : 10;
+
+        let larguraBala = modoBola ? 26 : (this.#upgradeBoss ? 8 : 6);
+        let alturaBala  = modoBola ? 26 : (this.#upgradeBoss ? 20 : 15);
+        let velBala     = modoBola ? 7  : velNormal;
+        let danoBala    = modoBola ? 45 : danoNormal;
+        let tipoBala    = modoBola ? "bola" : "normal";
   
-        // Se mira for 1 (atira para baixo), nasce embaixo da nave; se -1 (cima), nasce no topo
+        let centroX = this.getPosX() + this.getLargura() / 2 - larguraBala / 2;
         let posY = (this.#mira === 1)
           ? this.getPosY() + this.getAltura()
           : this.getPosY() - alturaBala;
   
-        const novaBala = new Bala(centroX, posY, larguraBala, alturaBala, 7);
+        const novaBala = new Bala(centroX, posY, larguraBala, alturaBala, velBala, danoBala, tipoBala);
         novaBala.dono = this;
-        novaBala.direcao = this.#mira || -1; // Define a direção do tiro (-1 ou 1)
+        novaBala.direcao = this.#mira || -1;
+  
         return novaBala;
       }
   
       return null;
     }
+
+    aplicarUpgradeBoss() {
+        this.#upgradeBoss = true;
+        this.#limiteRajada = 6;        // Aumenta a rajada de 4 para 6 tiros antes de sobrecarregar
+        this.#intervaloEntreTiros = 75; // Atira mais rápido
+      }
+    
+      temUpgradeBoss() {
+        return this.#upgradeBoss;
+      }
   
     // SETTERS
     setVelocidade(v) { this.#velocidade = v; }
@@ -84,5 +202,7 @@ class Nave extends Entidade {
     getMira() { return this.#mira; }
     getEnergia() { return this.#energia; }
     getEnergiaMax() { return this.#energiaMax; }
+    getDash() { return this.#dash; }
     isSobrecarregada() { return this.#sobrecarregada; }
+    isAcelerada() { return (this.#ultimaDirX !== 0 || this.#ultimaDirY !== 0) && (millis() - this.#inicioDirecao >= 1000); }
   }

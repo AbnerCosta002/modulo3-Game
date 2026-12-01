@@ -103,6 +103,40 @@ class HUD {
       stroke(255, 255, 255, 160);
       strokeWeight(1.5);
       rect(x, y, largura, altura, 6);
+
+      if (nave.getDash) {
+        let dash = nave.getDash();
+        let progresso = dash.getProgressoRecarga();
+        let pronto = dash.estaPronto();
+  
+        let larguraDash = 95;
+        let alturaDash = 6;
+        // Posiciona acima do nome do jogador, alinhado à borda externa
+        let dashX = inverter ? x + largura - larguraDash : x;
+        let dashY = y - 34;
+  
+        // Fundo da mini-barra
+        fill(15, 20, 30, 210);
+        noStroke();
+        rect(dashX, dashY, larguraDash, alturaDash, 3);
+  
+        // Preenchimento (Ciano brilhante se pronto, azul apagado recarregando)
+        fill(pronto ? color(0, 220, 255) : color(80, 120, 160));
+        let larguraAtualDash = larguraDash * progresso;
+        let posPreenchimentoX = inverter ? dashX + (larguraDash - larguraAtualDash) : dashX;
+        rect(posPreenchimentoX, dashY, larguraAtualDash, alturaDash, 3);
+  
+        // Texto de status
+        textSize(10);
+        fill(pronto ? color(0, 230, 255) : color(150));
+        if (inverter) {
+          textAlign(RIGHT, BOTTOM);
+          text(pronto ? "⚡ DASH PRONTO" : "RECARREGANDO...", x + largura, dashY - 3);
+        } else {
+          textAlign(LEFT, BOTTOM);
+          text(pronto ? "⚡ DASH PRONTO" : "RECARREGANDO...", x, dashY - 3);
+        }
+      }
   
     }
   }
